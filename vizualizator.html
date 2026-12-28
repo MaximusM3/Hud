@@ -32,7 +32,7 @@
       color: #ff3b1f;
       padding: 10px 6px;
       font-family: inherit;
-      font-size: 12px;
+      font-size: 11px;
       letter-spacing: 1px;
       text-transform: uppercase;
       cursor: pointer;
@@ -67,8 +67,8 @@
     }
     .ring-wrap {
       position: relative;
-      width: 260px;
-      height: 260px;
+      width: 240px;
+      height: 240px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -79,6 +79,11 @@
       border-radius: 50%;
       border: 3px solid #ff3b1f;
       box-shadow: 0 0 25px rgba(255, 59, 31, 0.5), inset 0 0 20px rgba(255, 59, 31, 0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .ring-outer.speaking {
+      box-shadow: 0 0 40px #ff3b1f, inset 0 0 30px #ff3b1f;
+      transform: scale(1.04);
     }
     .ring-dashed {
       position: absolute;
@@ -87,33 +92,38 @@
       border: 2px dashed rgba(255, 59, 31, 0.8);
       animation: spin 18s linear infinite;
     }
+    .ring-dashed.fast {
+      animation: spin 4s linear infinite;
+    }
     @keyframes spin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
     canvas {
-      width: 220px;
-      height: 100px;
+      width: 200px;
+      height: 90px;
       z-index: 2;
     }
     .status-box {
-      margin-top: 28px;
-      width: 92%;
-      min-height: 70px;
+      margin-top: 24px;
+      width: 94%;
+      min-height: 85px;
+      max-height: 150px;
+      overflow-y: auto;
       text-align: center;
-      border: 1px solid rgba(255, 59, 31, 0.4);
-      background: rgba(255, 59, 31, 0.05);
+      border: 1px solid rgba(255, 59, 31, 0.45);
+      background: rgba(255, 59, 31, 0.06);
       padding: 12px;
       border-radius: 4px;
     }
     .status-label {
       font-size: 11px;
-      opacity: 0.7;
+      opacity: 0.75;
       margin-bottom: 6px;
       letter-spacing: 2px;
     }
     .status-text {
-      font-size: 15px;
+      font-size: 14px;
       color: #ffffff;
       line-height: 1.4;
     }
@@ -123,222 +133,35 @@
       margin-top: 6px;
       font-style: italic;
     }
-  </style>
-</head>
-<body>
-
-  <div class="top-bar">
-    <button class="btn" onclick="speak('Sistem online. Toate funcțiile sunt active. Cu ce te pot ajuta, stăpâne?')">TEST VOCE</button>
-    <button id="micBtn" class="btn" onclick="toggleMic()">MICROFON</button>
-    <button class="btn" onclick="toggleFullscreen()">FULLSCREEN</button>
-  </div>
-
-  <div class="divider"></div>
-
-  <div class="hud-center">
-    <div class="ring-wrap">
-      <div class="ring-dashed"></div>
-      <div class="ring-outer"></div>
-      <canvas id="wave" width="220" height="100"></canvas>
-    </div>
-
-    <div class="status-box">
-      <div id="stateLabel" class="status-label">STANDBY</div>
-      <div id="aiText" class="status-text">Apasă MICROFON sau TEST VOCE pentru pornire.</div>
-      <div id="userText" class="heard-text"></div>
-    </div>
-  </div>
-
-  <div class="divider"></div>
-
-  <script>
-    const micBtn = document.getElementById('micBtn');
-    const stateLabel = document.getElementById('stateLabel');
-    const aiText = document.getElementById('aiText');
-    const userText = document.getElementById('userText');
-    const canvas = document.getElementById('wave');
-    const ctx = canvas.getContext('2d');
-
-    let isActive = false;
-    let recognition = null;
-    let audioCtx = null;
-    let analyser = null;
-    let dataArray = null;
-    let micStream = null;
-    let animId = null;
-
-    function getRomanianVoice() {
-      const voices = window.speechSynthesis.getVoices();
-      return (
-        voices.find(v => v.lang.toLowerCase().startsWith('ro')) ||
-        voices.find(v => v.name.toLowerCase().includes('roman')) ||
-        null
-      );
+    #keyModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 50;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
     }
-
-    function speak(text) {
-      aiText.textContent = text;
-      stateLabel.textContent = 'VORBESC';
-      if (!('speechSynthesis' in window)) {
-        stateLabel.textContent = 'TTS INDISPONIBIL';
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'ro-RO';
-      utter.rate = 1.0;
-      utter.pitch = 0.9;
-      const roVoice = getRomanianVoice();
-      if (roVoice) utter.voice = roVoice;
-
-      utter.onend = () => {
-        stateLabel.textContent = isActive ? 'ASCULT...' : 'STANDBY';
-        if (isActive && recognition) {
-          try { recognition.start(); } catch (e) {}
-        }
-      };
-      utter.onerror = () => {
-        stateLabel.textContent = 'EROARE VOCE';
-      };
-      window.speechSynthesis.speak(utter);
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background: #121212;
+      border: 1px solid #ff3b1f;
+      padding: 20px;
+      border-radius: 6px;
+      text-align: center;
     }
-
-    function generateReply(cmd) {
-      const t = cmd.toLowerCase();
-      if (t.includes('salut') || t.includes('bună') || t.includes('buna')) {
-        return 'Salut, stăpâne. Sistemul este pregătit. Ce comenzi ai?';
-      }
-      if (t.includes('ceas') || t.includes('oră') || t.includes('ora') || t.includes('cât e')) {
-        const now = new Date();
-        return `Este ora ${now.getHours()} și ${now.getMinutes()} de minute.`;
-      }
-      if (t.includes('data') || t.includes('ziua') || t.includes('ce zi')) {
-        return `Astăzi este ${new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}.`;
-      }
-      if (t.includes('status') || t.includes('sistem') || t.includes('raport')) {
-        return 'Toate sistemele sunt în parametri normali. Audio și microfon online.';
-      }
-      if (t.includes('oprește') || t.includes('opreste') || t.includes('stop') || t.includes('pa')) {
-        setTimeout(() => { if (isActive) toggleMic(); }, 2000);
-        return 'Am înțeles. Intru în modul așteptare.';
-      }
-      return `Am auzit: ${cmd}. Comanda a fost înregistrată.`;
+    .modal-box h3 {
+      margin-bottom: 10px;
+      font-size: 14px;
+      letter-spacing: 1px;
     }
-
-    function initRecognition() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        aiText.textContent = 'Browserul nu suportă recunoaștere vocală. Folosește Google Chrome.';
-        return null;
-      }
-      const rec = new SR();
-      rec.lang = 'ro-RO';
-      rec.continuous = false;
-      rec.interimResults = false;
-
-      rec.onstart = () => {
-        stateLabel.textContent = 'ASCULT...';
-      };
-      rec.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        userText.textContent = `Tu: "${transcript}"`;
-        const reply = generateReply(transcript);
-        speak(reply);
-      };
-      rec.onerror = (event) => {
-        if (event.error === 'no-speech' && isActive) {
-          setTimeout(() => { try { rec.start(); } catch (e) {} }, 400);
-        }
-      };
-      rec.onend = () => {
-        if (isActive && !window.speechSynthesis.speaking) {
-          setTimeout(() => { try { rec.start(); } catch (e) {} }, 300);
-        }
-      };
-      return rec;
-    }
-
-    async function startVisualizer() {
-      try {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const source = audioCtx.createMediaStreamSource(micStream);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        dataArray = new Uint8Array(analyser.frequencyBinCount);
-        source.connect(analyser);
-        drawWave();
-      } catch (e) {
-        drawFlat();
-      }
-    }
-
-    function stopVisualizer() {
-      if (animId) cancelAnimationFrame(animId);
-      if (micStream) micStream.getTracks().forEach(t => t.stop());
-      if (audioCtx) audioCtx.close();
-      drawFlat();
-    }
-
-    function drawFlat() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, canvas.height / 2);
-      ctx.lineTo(canvas.width, canvas.height / 2);
-      ctx.stroke();
-    }
-
-    function drawWave() {
-      animId = requestAnimationFrame(drawWave);
-      analyser.getByteTimeDomainData(dataArray);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#ffffff';
-      ctx.beginPath();
-      const sliceWidth = canvas.width / dataArray.length;
-      let x = 0;
-      for (let i = 0; i < dataArray.length; i++) {
-        const v = dataArray[i] / 128.0;
-        const y = (v * canvas.height) / 2;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-        x += sliceWidth;
-      }
-      ctx.lineTo(canvas.width, canvas.height / 2);
-      ctx.stroke();
-    }
-
-    function toggleMic() {
-      if (!isActive) {
-        isActive = true;
-        micBtn.classList.add('active');
-        micBtn.textContent = 'MIC ACTIV';
-        if (!recognition) recognition = initRecognition();
-        startVisualizer();
-        speak('Sistem online. Te ascult, stăpâne.');
-      } else {
-        isActive = false;
-        micBtn.classList.remove('active');
-        micBtn.textContent = 'MICROFON';
-        stateLabel.textContent = 'STANDBY';
-        window.speechSynthesis.cancel();
-        if (recognition) try { recognition.stop(); } catch (e) {}
-        stopVisualizer();
-      }
-    }
-
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
-      }
-    }
-
-    window.speechSynthesis.onvoiceschanged = getRomanianVoice;
-    drawFlat();
-  </script>
-</body>
-</html>
+    .modal-box input {
+      width: 100%;
+      padding: 10px;
+      background: #0a0a0a;
+      border: 1px solid #ff3b1f;
+      color: #fff;
+      font-family: inherit;
+      margin-bottom: 12px;
